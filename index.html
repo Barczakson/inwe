@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Głosowe zakupy</title>
+  <style>
+    body{font-family:Arial;margin:0;padding:1rem}
+    button{margin:.25rem;padding:.5rem 1rem}
+    ul{list-style:none;padding:0}
+    li{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:.4rem 0}
+    input[type=text]{width:100%}
+  </style>
+</head>
+<body>
+
+  <h1>Lista zakupów</h1>
+
+  <button id="micBtn">🎤 Dodaj głosowo</button>
+
+  <ul id="list"></ul>
+
+<script>
+// ---------- CONFIG ----------
+const n8nBase   = 'https://TWOJE-N8N-URL';
+const userId    = new URLSearchParams(location.search).get('user') || localStorage.getItem('user') || 'anon';
+localStorage.setItem('user', userId);
+// ---------- API ----------
+async function api(path, data={}) {
+  const res = await fetch(`${n8nBase}${path}`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user:userId, ...data})
+  });
+  return res.json();
+}
+async function loadList() {
+  const items = await api('/webhook/list');
+  const ul = document.getElementById('list');
+  ul.innerHTML = items.map(i => `
+    <li data-id="${i.id}">
+      <input value="${i.name}" onblur="edit('${i.id}', this.value)">
+      <button onclick="del('${i.id}')">🗑</button>
+    </li>`).join('');
+}
+async function add(text){
+  await api('/webhook/add', {text});
+  loadList();
+}
+async function edit(id, newName){
+  await api('/webhook/edit', {id, name:newName});
+}
+async function del(id){
+  await api('/webhook/delete', {id});
+  loadList();
+}
+// ---------- GŁOS ----------
+document.getElementById('micBtn').onclick = () => {
+  const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  rec.lang = 'pl-PL';
+  rec.onresult = e => add(e.results[0][0].transcript);
+  rec.start();
+};
+// ---------- START ----------
+loadList();
+</script>
+
+</body>
+</html>
